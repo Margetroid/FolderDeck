@@ -1,0 +1,74 @@
+name: Windows build and release
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile FolderDeck
+        run: .\build.cmd
+      - name: Compile interactive tests
+        run: .\tests\build.cmd
+      - name: Package portable application
+        id: package
+        shell: pwsh
+        run: |
+          $version = "build-$env:GITHUB_RUN_NUMBER"
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+              throw 'Expected a stable version tag such as v1.9.1'
+            }
+            $version = $env:GITHUB_REF_NAME.Substring(1)
+          }
+          $file = "FolderDeck-$version-windows.zip"
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive -LiteralPath bin/FolderDeck.exe,LICENSE,README.md,README.en.md,assets -DestinationPath "dist/$file"
+          $sum = (Get-FileHash "dist/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$sum  $file" | Set-Content "dist/$file.sha256" -Encoding ascii
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-portable
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency: release-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-portable
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          file="FolderDeck-$VERSION-windows.zip"
+          sha256sum -c "$file.sha256"
+          gh release create "$GITHUB_REF_NAME" "$file" "$file.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "FolderDeck $GITHUB_REF_NAME" \
+            --notes "下载 $file，解压后运行 FolderDeck.exe。更新前请退出旧版。程序未签名。"

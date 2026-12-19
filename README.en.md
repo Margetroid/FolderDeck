@@ -21,3 +21,7 @@ Labels omit the last file extension. Hover for the full path before opening trus
 ## Build
 
 Run `build.cmd` on Windows to produce `bin\FolderDeck.exe`. For Visual Studio, install the .NET desktop workload and .NET Framework 4.8 developer pack. See [tests](tests/README.md) for interactive tests.
+
+## Releases
+
+Pushes to main, pull requests to main and manual runs compile both targets and retain a portable build for seven days. Run interactive tests locally before tagging. Push a new stable tag such as `v1.9.1` to publish a GitHub Release with the Windows ZIP, SHA-256 checksum and generated notes. Do not reuse published tags.

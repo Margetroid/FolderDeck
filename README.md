@@ -23,3 +23,9 @@
 ## 开发
 
 在 Windows 下运行 `build.cmd`，生成 `bin\FolderDeck.exe`。也可用安装了 .NET 桌面开发组件和 .NET Framework 4.8 开发包的 Visual Studio 打开项目。测试步骤见 [tests](tests/README.md)。
+
+## 自动发布
+
+推送到 main、提交指向 main 的拉取请求或手动运行 Actions 时，工作流会编译应用和测试程序，并保留便携版构建产物 7 天。图形界面测试需要在本机运行。
+
+在准备发布的提交上创建并推送新标签，例如 `git tag v1.9.1` 后执行 `git push origin v1.9.1`。仅推送形如 `v主版本.次版本.修订号` 的正式版本标签会自动发布 GitHub Release，附带 Windows ZIP、SHA-256 校验文件和自动生成的更新说明。请勿复用已发布的标签。
